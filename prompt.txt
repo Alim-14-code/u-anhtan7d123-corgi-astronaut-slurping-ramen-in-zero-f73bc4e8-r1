@@ -1,0 +1,13 @@
+Build one original picture for the make.fun bounty "Corgi Astronaut Slurping
+Ramen in Zero Gravity": a cheerful corgi in a tiny astronaut spacesuit
+floating in zero gravity beside a window overlooking Earth, eating instant
+ramen noodles with chopsticks. Judged pairwise on how funny the moment is,
+how charming the corgi feels, and how well the drawing carries the whole
+scene. Deliverable: main.py writes one PNG (<=1 MiB, <=1024x1024) to
+/output/entry.png.
+
+Approach: one big readable subject filling the frame (pairwise image judges
+decide at thumbnail size), every required element unmistakable — corgi,
+bubble helmet, chopsticks, noodle spiral into the mouth, floating ramen cup
+with egg/narutomaki/green onions drifting in zero gravity, big round window
+with Earth behind. No text. Warm cabin light against deep-space blue.
