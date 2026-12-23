@@ -1,66 +1,99 @@
 #!/usr/bin/env python3
-"""Zero-G Ramen Break: ship the pre-rendered entry.png to the output dir.
-
-Stdlib only. The artwork (a cheerful corgi astronaut slurping ramen in
-zero gravity, chopsticks chasing floating noodles beside a window over
-Earth) is bundled next to this file; the gate wants /output/entry.png,
-PNG/JPEG, <= 1 MiB, <= 1024x1024. The bundled file is validated against
-that gate (PNG signature, IHDR dimensions, byte size) before copying,
-so a corrupt or oversized asset fails loudly instead of at grading.
+"""
+main.py - Copy and validate entry.png for make.fun submission
+Validates PNG magic bytes, file size <= 1MiB, and IHDR dimensions <= 1024x1024
 """
 
 import os
-import shutil
-import struct
 import sys
+import struct
+import shutil
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "entry.png"
-MAX_BYTES = 1024 * 1024
+
+PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
+MAX_SIZE = 1024 * 1024  # 1 MiB
 MAX_DIM = 1024
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def output_dir() -> Path:
-    for var in ("MAKEFUN_OUTPUT_DIR", "OUTPUT_DIR"):
-        value = os.environ.get(var)
-        if value:
-            return Path(value)
-    return Path("/output")
+def validate_png(filepath: Path) -> tuple[int, int]:
+    """Validate PNG file and return (width, height). Raises ValueError on failure."""
+    with open(filepath, 'rb') as f:
+        # Check magic bytes
+        magic = f.read(8)
+        if magic != PNG_MAGIC:
+            raise ValueError(f"Invalid PNG magic bytes: {magic!r}")
+        
+        # Read chunks until IHDR
+        while True:
+            chunk_header = f.read(8)
+            if len(chunk_header) < 8:
+                raise ValueError("Truncated PNG: incomplete chunk header")
+            
+            length, chunk_type = struct.unpack('>I4s', chunk_header)
+            
+            if chunk_type == b'IHDR':
+                # IHDR chunk data: width (4), height (4), bit_depth (1), color_type (1), 
+                # compression (1), filter (1), interlace (1)
+                ihdr_data = f.read(13)
+                if len(ihdr_data) < 13:
+                    raise ValueError("Truncated PNG: incomplete IHDR")
+                
+                width, height = struct.unpack('>II', ihdr_data[:8])
+                
+                if width > MAX_DIM or height > MAX_DIM:
+                    raise ValueError(f"PNG dimensions {width}x{height} exceed {MAX_DIM}x{MAX_DIM}")
+                
+                # Skip CRC
+                f.read(4)
+                return width, height
+            
+            elif chunk_type == b'IEND':
+                raise ValueError("PNG missing IHDR chunk")
+            
+            else:
+                # Skip chunk data + CRC
+                f.read(length + 4)
 
 
-def validate_png(path: Path) -> tuple[int, int, int]:
-    """Return (width, height, size) or raise ValueError on gate failure."""
-    data = path.read_bytes()
-    size = len(data)
-    if not 0 < size <= MAX_BYTES:
-        raise ValueError(f"entry.png size {size} outside 1..{MAX_BYTES}")
-    if data[:8] != PNG_SIGNATURE or data[12:16] != b"IHDR":
-        raise ValueError("entry.png is not a PNG with an IHDR header")
-    width, height = struct.unpack(">II", data[16:24])
-    if not (0 < width <= MAX_DIM and 0 < height <= MAX_DIM):
-        raise ValueError(f"entry.png dimensions {width}x{height} exceed {MAX_DIM}")
-    return width, height, size
-
-
-def main() -> int:
-    if not SOURCE.is_file():
-        print(f"missing bundled artwork: {SOURCE}", file=sys.stderr)
-        return 1
+def main():
+    # Locate entry.png beside main.py
+    script_dir = Path(__file__).parent.resolve()
+    entry_png = script_dir / 'entry.png'
+    
+    if not entry_png.exists():
+        print(f"ERROR: entry.png not found at {entry_png}", file=sys.stderr)
+        sys.exit(1)
+    
+    # Validate file size
+    file_size = entry_png.stat().st_size
+    if file_size > MAX_SIZE:
+        print(f"ERROR: entry.png size {file_size} bytes exceeds {MAX_SIZE} bytes (1 MiB)", file=sys.stderr)
+        sys.exit(1)
+    
+    # Validate PNG structure and dimensions
     try:
-        width, height, size = validate_png(SOURCE)
-    except ValueError as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
-    dest_dir = output_dir()
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / "entry.png"
-    if SOURCE.resolve() != dest.resolve():
-        shutil.copyfile(SOURCE, dest)
-    print(f"wrote {dest} ({width}x{height}, {size} bytes)")
-    return 0
+        width, height = validate_png(entry_png)
+    except ValueError as e:
+        print(f"ERROR: PNG validation failed: {e}", file=sys.stderr)
+        sys.exit(1)
+    
+    # Determine output directory
+    output_dir = Path(os.environ.get('MAKEFUN_OUTPUT_DIR', '/output')).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Copy to output
+    output_path = output_dir / 'entry.png'
+    shutil.copy2(entry_png, output_path)
+    
+    # Verify output
+    output_size = output_path.stat().st_size
+    if output_size != file_size:
+        print(f"ERROR: Output size mismatch: {output_size} != {file_size}", file=sys.stderr)
+        sys.exit(1)
+    
+    print(f"OK: Copied entry.png ({width}x{height}, {file_size} bytes) -> {output_path}")
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+if __name__ == '__main__':
+    main()
