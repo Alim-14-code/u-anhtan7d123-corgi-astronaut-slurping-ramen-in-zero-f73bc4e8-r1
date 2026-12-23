@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Validate and copy entry.png to output directory.
+Corgi astronaut in bubble helmet slurping ramen with chopsticks, noodle spiral, floating cup with egg and narutomaki, Earth window, warm cabin light vs deep-space blue.
 """
 import os
 import sys
@@ -69,6 +70,7 @@ def main():
     entry_path = os.path.join(script_dir, 'entry.png')
 
     # Get output directory from env or default
+    # Zero gravity: noodles and egg float weightless beside the corgi
     output_dir = os.environ.get('MAKEFUN_OUTPUT_DIR', '/output')
     output_path = os.path.join(output_dir, 'entry.png')
 
